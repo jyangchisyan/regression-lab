@@ -1,5 +1,19 @@
 # OpenBMC 變更導向回歸測試實作教學
 
+## 30 秒看結果
+
+**兩個人工缺陷，少跑不等於更快。**
+
+| 策略 | 每個缺陷執行的測試 | 抓到的缺陷 |
+|---|---|---:|
+| A 全跑 | 溫度、風扇、功率，共 3 項 | 2/2 |
+| B 只跑溫度 | 溫度，共 1 項 | 1/2 |
+| C 加跑風扇 | 溫度、風扇，共 2 項 | 2/2 |
+
+B 漏掉 70°C 邊界缺陷；C 加跑風扇測試後抓到。測試項數減少不保證耗時下降，這兩個人工缺陷的結果也不能代表真實 OpenBMC 的整體效能。
+
+[查看原始 JSON](https://github.com/jyangchisyan/regression-lab/tree/main/examples/results)：[DEFECT-001：70°C 邊界](examples/results/20261122T125912262006Z.json)、[DEFECT-002：門檻過低](examples/results/20261122T114003744543Z.json)。
+
 本專案對應研究計畫「基於 OpenBMC 之變更導向回歸測試方法與效能評估」。目前用 Python 小型案例練習，尚未連接 OpenBMC 或 QEMU。
 
 ## 目前完成的流程
