@@ -5,7 +5,7 @@ from pathlib import Path
 
 if len(sys.argv) < 3:
     raise SystemExit(
-        "用法：python3 summarize_results.py 缺陷1.json 缺陷2.json ..."
+        "用法：python3 tools/summarize_results.py 缺陷1.json 缺陷2.json ..."
     )
 
 experiments = []

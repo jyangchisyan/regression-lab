@@ -57,8 +57,9 @@ expected = dict(zip(
 times = {strategy: [] for strategy in expected}
 
 for data in experiments:
-    if data["changed_files"] != ["temperature.py"]:
-        raise SystemExit("此比較只接受 temperature.py 單一變更")
+    # 歷史紀錄保留搬移前路徑；新紀錄使用儲存庫相對路徑。
+    if data["changed_files"] not in (["temperature.py"], ["tools/temperature.py"]):
+        raise SystemExit("此比較只接受 tools/temperature.py（或歷史 temperature.py）單一變更")
     rows = data["results"]
     if (
         len(rows) != 3

@@ -63,12 +63,12 @@ def main():
 
     # 每個程式檔案直接對應的測試
     direct_map = {
-        "temperature.py": [temperature_test],
+        "tools/temperature.py": [temperature_test],
     }
 
     # 每個程式檔案可能影響的相關測試
     expanded_map = {
-        "temperature.py": [temperature_test, fan_test],
+        "tools/temperature.py": [temperature_test, fan_test],
     }
 
 

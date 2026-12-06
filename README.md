@@ -24,20 +24,25 @@ Git 變更 → 人工檔案與測試對應表 → 選取或回退全量 → 執�
 
 ## 環境與檔案
 
-需要 Python 3 與 Git，只使用標準函式庫。在儲存庫根目錄執行指令。
+微型回歸示範需要 Python 3 與 Git，只使用標準函式庫。以下指令都在儲存庫根目錄執行，程式位於 `tools/`，本地 JSON 寫入根目錄的 `results/`。
 
-| 檔案 | 用途 |
-|---|---|
-| `temperature.py` | 基準規格：達到 70°C 即觸發，`celsius >= 70` |
-| `test_fan.py` | 驗證 70°C 應觸發 |
-| `unit_test.py` | 溫度／功率測試、三種策略、JSON 紀錄 |
-| `analyze_result.py` | 分析單份紀錄 |
-| `summarize_results.py` | 每個已知缺陷選一份紀錄，彙整檢出率 |
-| `analyze_batch.py` | 檢查同批 10 次紀錄並彙整時間 |
-| `examples/results/` | 已提交的教學原始數據 |
-| `results/` | 本地產生的紀錄，已忽略 |
+| 分類 | 檔案 | 用途 |
+|---|---|---|
+| 微型回歸示範 | `tools/temperature.py` | 溫度門檻函式；基準規格為 `celsius >= 70`，目前為整數輸入等價式 `70 <= celsius` |
+| 微型回歸示範 | `tools/test_fan.py` | 驗證 70°C 應觸發 |
+| 微型回歸示範 | `tools/unit_test.py` | 溫度／功率測試、三種策略、JSON 紀錄 |
+| 結果分析 | `tools/analyze_result.py` | 分析單份紀錄 |
+| 結果分析 | `tools/summarize_results.py` | 每個已知缺陷選一份紀錄，彙整檢出率 |
+| 結果分析 | `tools/analyze_batch.py` | 檢查同批 10 次紀錄並彙整時間 |
+| OpenBMC 實驗 | `tools/fault_injector.py` | 透過 SSH 注入感測器值、呼叫外部 Robot 測試並還原 |
+| OpenBMC 實驗 | `tools/romulus_vars.py`、`tools/romulus_vbat.robot` | 本地實驗中的連線設定與 VBAT IPMI 測試；目前尚未納入版本控制 |
+| 回退示範 | `tools/common.py` | 未知變更占位檔，不是共用函式庫 |
+| 示範資料 | `examples/results/` | 已提交的教學原始數據，保留歷史路徑 |
+| 本機產出 | `results/` | 本地產生的紀錄，已忽略 Git |
 
-`unit_test.py` 不是預設 unittest discovery 的檔名，請直接執行本文件中的指令。
+`tools/unit_test.py` 不是預設 unittest discovery 的檔名，請直接執行本文件中的指令。其對應表使用 Git 回報的儲存庫相對路徑 `tools/temperature.py`。
+
+OpenBMC 實驗另需 SSH、Robot Framework 與外部測試儲存庫。`fault_injector.py` 讀取 `BMC_PASSWORD`（未設定則互動輸入）與 `ROBOT_REPO`，執行外部 `templates/test_openbmc_setup.robot`；目前沒有串接本地 `romulus_vbat.robot`。本地變數檔讀取 `BMC_TEST_PASSWORD`。兩者的主機位址尚未統一，執行前須依實驗環境確認；首頁 A/B/C 結果來自微型示範。
 
 ## 1. 三種測試策略
 
@@ -53,7 +58,7 @@ Git 變更 → 人工檔案與測試對應表 → 選取或回退全量 → 執�
 
 ## 2. 情境參數與 Git 基準
 
-`--scenario` 指定紀錄及判定規則，**不會自動修改程式**。請先手動修改 `temperature.py`，其他教學程式則先提交成為穩定基準。
+`--scenario` 指定紀錄及判定規則，**不會自動修改程式**。請先手動修改 `tools/temperature.py`，其他教學程式則先提交成為穩定基準。
 
 | 情境 | 函式回傳式 | 缺陷標籤 | A/B/C 執行數 | A/B/C 檢出 |
 |---|---|---|---|---|
@@ -68,28 +73,28 @@ Git 變更 → 人工檔案與測試對應表 → 選取或回退全量 → 執�
 
 ```bash
 git diff --name-only HEAD --
-git diff HEAD -- temperature.py
+git diff HEAD -- tools/temperature.py
 ```
 
-除 `no_change` 應無差異外，其他情境應只有 `temperature.py`。差異指令包含已暫存及未暫存的已追蹤修改、已暫存新檔案，**不包含一般未追蹤檔案**。
+除 `no_change` 應無差異外，其他情境應只有 `tools/temperature.py`。差異指令包含已暫存及未暫存的已追蹤修改、已暫存新檔案，**不包含一般未追蹤檔案**。
 
-若 `unit_test.py` 等未知檔案也變更，B/C 都會回退全量。只提交已完成的教學程式，保留刻意注入的溫度修改，例如：
+若 `tools/unit_test.py` 等未知檔案也變更，B/C 都會回退全量。只提交已完成的教學程式，保留刻意注入的溫度修改，例如：
 
 ```bash
-git add unit_test.py
+git add tools/unit_test.py
 git diff --cached --name-only
 git commit -m "Update experiment runner"
 ```
 
-確認暫存區只有要提交的檔案。不要把缺陷一起提交，否則它會成為 `HEAD` 基準，不再列為變更。
+正式收集前，先提交本次路徑修正與其他已完成的教學文件變更，避免它們觸發全量回退。確認暫存區只有要提交的檔案。不要把缺陷一起提交，否則它會成為 `HEAD` 基準，不再列為變更。
 
 ## 3. 單次缺陷實驗與 JSON 分析
 
 將回傳式改為 `celsius > 70`，執行：
 
 ```bash
-python3 unit_test.py --scenario temperature_boundary_gt70 --seed 0 --batch-id defect001-single-01
-python3 analyze_result.py results/實際產生的檔名.json
+python3 tools/unit_test.py --scenario temperature_boundary_gt70 --seed 0 --batch-id defect001-single-01
+python3 tools/analyze_result.py results/實際產生的檔名.json
 ```
 
 DEFECT-001 影響 70°C 邊界，溫度測試只檢查 69°C，因此 B 通過卻漏檢。A/C 執行風扇測試而檢出。
@@ -97,8 +102,8 @@ DEFECT-001 影響 70°C 邊界，溫度測試只檢查 69°C，因此 B 通過�
 再將回傳式改為 `celsius >= 69`：
 
 ```bash
-python3 unit_test.py --scenario temperature_threshold_too_low --seed 0 --batch-id defect002-single-01
-python3 analyze_result.py results/實際產生的檔名.json
+python3 tools/unit_test.py --scenario temperature_threshold_too_low --seed 0 --batch-id defect002-single-01
+python3 tools/analyze_result.py results/實際產生的檔名.json
 ```
 
 DEFECT-002 讓 69°C 提早觸發，溫度測試會失敗，因此三種策略都檢出。
@@ -107,30 +112,31 @@ DEFECT-002 讓 69°C 提早觸發，溫度測試會失敗，因此三種策略�
 
 ## 4. 未知變更回退與無變更驗證
 
-保持 DEFECT-001 修改。建立沒有重要內容的 `common.py`，再暫存：
+保持 DEFECT-001 修改。在已追蹤的占位檔 `tools/common.py` 加一行註解，再暫存：
 
 ```bash
-git add common.py
-python3 unit_test.py --scenario temperature_boundary_gt70 --seed 0 --batch-id fallback-01
-git restore --staged common.py
+printf '\n# fallback demo\n' >> tools/common.py
+git add tools/common.py
+python3 tools/unit_test.py --scenario temperature_boundary_gt70 --seed 0 --batch-id fallback-01
+git restore --staged tools/common.py
 ```
 
-差異應包含 `common.py` 與 `temperature.py`；B/C 各印一次回退訊息，三種策略都執行 3 個並檢出缺陷。取消暫存後檔案仍保留。這種回退紀錄不要混入 3/1/2 的策略比較。
+差異應包含 `tools/common.py` 與 `tools/temperature.py`；B/C 各印一次回退訊息，三種策略都執行 3 個並檢出缺陷。取消暫存後修改仍保留；手動移除剛加的 `# fallback demo` 註解與空行，保留原有內容。這種回退紀錄不要混入 3/1/2 的策略比較。
 
-再改回 `celsius >= 70`，確認差異清單為空：
+再將溫度函式還原成目前已提交的回傳式（目前為 `70 <= celsius`，符合基準規格），確認差異清單為空：
 
 ```bash
-python3 unit_test.py --scenario no_change --seed 0 --batch-id no-change-01
+python3 tools/unit_test.py --scenario no_change --seed 0 --batch-id no-change-01
 ```
 
 A 應 3 個全通過，B/C 應各 0 個。`--scenario` 本身不驗證你是否正確修改程式，須核對 Git 差異及結果。
 
 ## 5. 跨缺陷彙整
 
-每個不同缺陷只選一份正確紀錄，且變更應只有 `temperature.py`：
+每個不同缺陷只選一份正確紀錄，且變更應只有 `tools/temperature.py`：
 
 ```bash
-python3 summarize_results.py results/缺陷1.json results/缺陷2.json
+python3 tools/summarize_results.py results/缺陷1.json results/缺陷2.json
 ```
 
 | 策略 | 檢出缺陷數 | 已知缺陷檢出率 | 平均案例縮減率 |
@@ -165,9 +171,9 @@ JSON 包含 UTC `recorded_at`、`changed_files`、`scenario_id`、`known_defect_
 
 ```bash
 for seed in {0..9}; do
-  python3 unit_test.py --scenario temperature_boundary_gt70 --seed "$seed" --batch-id defect001-buffered-02
+  python3 tools/unit_test.py --scenario temperature_boundary_gt70 --seed "$seed" --batch-id defect001-buffered-02
 done
-python3 analyze_batch.py --batch-id defect001-buffered-02
+python3 tools/analyze_batch.py --batch-id defect001-buffered-02
 ```
 
 每次重收整批都改批次名稱。分析器要求 seed 0～9 各一份，同版本、同程式修改、同 Python 與計時方式，並核對情境預期及單一溫度檔案變更。
@@ -176,35 +182,37 @@ python3 analyze_batch.py --batch-id defect001-buffered-02
 
 ## 8. 全通過的等價修改比較
 
-將回傳式改成 `70 <= celsius`，其餘不動：
+目前已提交的回傳式為 `70 <= celsius`；改成等價式 `celsius >= 70`（若基準是後者則反向修改），確保 Git 有單一溫度檔案差異，其餘不動：
 
 ```bash
 for seed in {0..9}; do
-  python3 unit_test.py --scenario temperature_equivalent_change --seed "$seed" --batch-id equivalent-buffered-04
+  python3 tools/unit_test.py --scenario temperature_equivalent_change --seed "$seed" --batch-id equivalent-buffered-04
 done
-python3 analyze_batch.py --batch-id equivalent-buffered-04
+python3 tools/analyze_batch.py --batch-id equivalent-buffered-04
 ```
 
 預期三種策略都通過，案例數仍 3/1/2，檢出欄位全為 `null`。這是用來減少成功／失敗報告差異的正常情境，不能當成另一個缺陷加入檢出率分母。
 
 ## 9. 重現既有數據
 
+分析器接受新路徑 `tools/temperature.py` 與歷史路徑 `temperature.py`，但同批仍須同版本、同差異。
+
 `examples/results/` 保留舊版代表紀錄、兩個缺陷與四個完整批次，沒有補寫歷史欄位。
 
 ```bash
-python3 summarize_results.py examples/results/20261122T125912262006Z.json examples/results/20261122T114003744543Z.json
-python3 analyze_batch.py --results-dir examples/results --batch-id defect001-repeat-01
-python3 analyze_batch.py --results-dir examples/results --batch-id defect001-buffered-01
-python3 analyze_batch.py --results-dir examples/results --batch-id equivalent-buffered-03
+python3 tools/summarize_results.py examples/results/20261122T125912262006Z.json examples/results/20261122T114003744543Z.json
+python3 tools/analyze_batch.py --results-dir examples/results --batch-id defect001-repeat-01
+python3 tools/analyze_batch.py --results-dir examples/results --batch-id defect001-buffered-01
+python3 tools/analyze_batch.py --results-dir examples/results --batch-id equivalent-buffered-03
 # 此舊批次預期被拒絕：包含 unit_test.py 變更，已回退為 3/3/3
-python3 analyze_batch.py --results-dir examples/results --batch-id equivalent-buffered-01
+python3 tools/analyze_batch.py --results-dir examples/results --batch-id equivalent-buffered-01
 ```
 
-既有 `equivalent-buffered-01` 的差異包含 `temperature.py` 與 `unit_test.py`，實際為 3/3/3 全量回退。原始資料保留供稽核，但不納入等價情境的選取效能比較。後續的 `equivalent-buffered-03` 已正確收集 10 次且每次為 3/1/2，可用於正常情境的時間描述。
+既有 `equivalent-buffered-01` 的差異包含搬移前的 `temperature.py` 與 `unit_test.py`，實際為 3/3/3 全量回退。原始資料保留供稽核，但不納入等價情境的選取效能比較。後續的 `equivalent-buffered-03` 已正確收集 10 次且每次為 3/1/2，可用於正常情境的時間描述。
 
 ## 10. 執行入口重構
 
-原本匯入 `unit_test.py` 就會讀取 Git、解析參數、執行測試並寫檔。現在測試類別與 `select_tests()` 留在模組層級，實驗流程放進：
+原本匯入 `tools/unit_test.py` 就會讀取 Git、解析參數、執行測試並寫檔。現在測試類別與 `select_tests()` 留在模組層級，實驗流程放進：
 
 ```python
 def main():
@@ -220,7 +228,7 @@ if __name__ == "__main__":
 驗證匯入：
 
 ```bash
-python3 -c "import unit_test; print('匯入完成，未執行實驗')"
+PYTHONPATH=tools python3 -c "import unit_test; print('匯入完成，未執行實驗')"
 ```
 
 匯入不應印變更、跑測試或新增 JSON。命令列執行仍依前述指令操作。重構前後已在隔離環境比較四種情境與未知變更回退，除時間與版本資訊外結果一致。
@@ -229,7 +237,7 @@ python3 -c "import unit_test; print('匯入完成，未執行實驗')"
 
 若分析出現「此批次必須恰有 10 份紀錄，seed 各為 0～9」，通常是資料缺漏或同批次名稱被重複使用。曾觀察到本地 `equivalent-buffered-01` 累積 20 份、`equivalent-buffered-02` 累積 40 份；這些混合批次不能直接分析。不要挑出較快的紀錄或覆寫舊數據來湊滿 10 份。
 
-保留舊紀錄，以未用過的 `batch_id` 重新收集。每批只執行一次 seed 0～9 的迴圈；分析指令可以重複執行，不會新增紀錄。收集前先確認教學程式已提交、Git 差異只有 `temperature.py`。
+保留舊紀錄，以未用過的 `batch_id` 重新收集。每批只執行一次 seed 0～9 的迴圈；分析指令可以重複執行，不會新增紀錄。收集前先確認教學程式已提交、Git 差異只有 `tools/temperature.py`。
 
 ## 12. 正常情境的新批次結果
 

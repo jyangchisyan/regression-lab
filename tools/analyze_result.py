@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 if len(sys.argv) != 2:
-    raise SystemExit("用法：python3 analyze_result.py results/檔名.json")
+    raise SystemExit("用法：python3 tools/analyze_result.py results/檔名.json")
 
 path = Path(sys.argv[1])
 experiment = json.loads(path.read_text(encoding="utf-8"))
